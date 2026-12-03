@@ -1,0 +1,151 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentinells | Security Operations Centre</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">S</div>
+            <div>
+                <h2>Sentinells</h2>
+                <span>AI SECURITY PLATFORM</span>
+            </div>
+        </div>
+
+        <nav>
+            <a href="/" class="nav-link active">◈ Dashboard</a>
+            <a href="#events" class="nav-link">▤ Security Events</a>
+            <a href="#overview" class="nav-link">◉ Monitoring</a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <span class="status-dot"></span>
+            Local monitoring active
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <p class="eyebrow">SECURITY OPERATIONS CENTRE</p>
+                <h1>Security Overview</h1>
+                <p class="subtitle">
+                    Monitor and investigate security events across your endpoints.
+                </p>
+            </div>
+
+            <div class="system-status">
+                <span class="status-dot"></span>
+                System Online
+            </div>
+        </header>
+
+        <section class="metrics-grid" id="overview">
+
+            <div class="metric-card">
+                <p>Total Events</p>
+                <h2>{{ total_events }}</h2>
+                <span>Events stored in database</span>
+            </div>
+
+            <div class="metric-card danger">
+                <p>Failed Logins</p>
+                <h2>{{ failed_logins }}</h2>
+                <span>Unsuccessful authentication</span>
+            </div>
+
+            <div class="metric-card success">
+                <p>Successful Logins</p>
+                <h2>{{ successful_logins }}</h2>
+                <span>Successful authentication</span>
+            </div>
+
+            <div class="metric-card warning">
+                <p>High Severity</p>
+                <h2>{{ high_severity }}</h2>
+                <span>High-severity events</span>
+            </div>
+
+        </section>
+
+        <section class="content-panel" id="events">
+
+            <div class="panel-header">
+                <div>
+                    <h2>Recent Security Events</h2>
+                    <p>Latest activity recorded by Sentinells</p>
+                </div>
+
+                <span class="live-label">
+                    DATABASE CONNECTED
+                </span>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Timestamp</th>
+                            <th>Username</th>
+                            <th>Source IP</th>
+                            <th>Event</th>
+                            <th>Outcome</th>
+                            <th>Severity</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for event in recent_events %}
+                        <tr>
+                            <td>#{{ event.id }}</td>
+                            <td>{{ event.timestamp }}</td>
+                            <td>{{ event.username or "Unknown" }}</td>
+                            <td>{{ event.source_ip or "Unknown" }}</td>
+                            <td>{{ event.event_action }}</td>
+
+                            <td>
+                                <span class="badge
+                                    {{ 'failed' if event.outcome == 'failure' else 'passed' }}">
+                                    {{ event.outcome }}
+                                </span>
+                            </td>
+
+                            <td>
+                                <span class="severity {{ event.severity }}">
+                                    {{ event.severity }}
+                                </span>
+                            </td>
+                        </tr>
+
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="empty-state">
+                                No security events have been recorded.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+        <footer>
+            Sentinells AI-Powered SIEM | Local Development Environment
+        </footer>
+
+    </main>
+
+</body>
+</html>
