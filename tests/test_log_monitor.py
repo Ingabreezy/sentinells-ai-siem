@@ -3,13 +3,16 @@ import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_ROOT))
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 import pytest
 
 from agent.log_monitor import (
     process_log_line,
-    monitor_log_file
+    monitor_log_file,
+    LogFileWatcher
 )
 
 
@@ -76,3 +79,83 @@ def test_negative_poll_interval(tmp_path):
 
     with pytest.raises(ValueError):
         monitor_log_file(log_file, poll_interval=-1)
+
+
+def test_watcher_detects_new_entries(tmp_path):
+
+    log_file = tmp_path / "auth.log"
+    log_file.write_text(
+        "Old historical entry\n",
+        encoding="utf-8"
+    )
+
+    watcher = LogFileWatcher(log_file)
+
+    try:
+        # Simulate another process appending to the log.
+        with log_file.open("a", encoding="utf-8") as external_file:
+            external_file.write("New SSH login entry\n")
+
+        new_lines = watcher.read_new_lines()
+
+        assert new_lines == ["New SSH login entry\n"]
+
+    finally:
+        watcher.close()
+
+
+def test_watcher_detects_truncation(tmp_path):
+
+    log_file = tmp_path / "auth.log"
+    log_file.write_text(
+        "A historical log entry that is much longer\n",
+        encoding="utf-8"
+    )
+
+    watcher = LogFileWatcher(log_file)
+
+    try:
+        # Simulate another process clearing and rewriting the log.
+        log_file.write_text(
+            "New entry\n",
+            encoding="utf-8"
+        )
+
+        new_lines = watcher.read_new_lines()
+
+        assert new_lines == ["New entry\n"]
+
+    finally:
+        watcher.close()
+
+
+def test_watcher_detects_file_rotation(tmp_path, monkeypatch):
+
+    log_file = tmp_path / "auth.log"
+    log_file.write_text(
+        "Old log entry\n",
+        encoding="utf-8"
+    )
+
+    watcher = LogFileWatcher(log_file)
+
+    try:
+        # Simulate the active log file being replaced.
+        log_file.write_text(
+            "Rotated log entry\n",
+            encoding="utf-8"
+        )
+
+        # Simulate a changed filesystem identity.
+        monkeypatch.setattr(
+            watcher,
+            "_get_identity",
+            lambda: ("new-device", "new-file")
+        )
+
+        new_lines = watcher.read_new_lines()
+
+        assert new_lines == ["Rotated log entry\n"]
+
+    finally:
+        watcher.close()

@@ -13,10 +13,7 @@ from agent.log_collector import parse_log_line, DEFAULT_LOG_FILE
 
 
 def process_log_line(line):
-    """
-    Parse and display one new log entry.
-    Returns the structured event, or None for an empty line.
-    """
+    """Parse and display one new log entry."""
 
     event = parse_log_line(line)
 
@@ -36,39 +33,88 @@ def process_log_line(line):
     return event
 
 
+class LogFileWatcher:
+    """Watch a log file for new entries, rotation and truncation."""
+
+    def __init__(self, file_path):
+        self.path = Path(file_path)
+
+        if not self.path.exists():
+            raise FileNotFoundError(
+                f"Log file not found: {self.path}"
+            )
+
+        self.file = self.path.open("r", encoding="utf-8")
+        self.file.seek(0, 2)
+
+        self.identity = self._get_identity()
+
+    def _get_identity(self):
+        """Identify the current file using its filesystem metadata."""
+
+        stat = self.path.stat()
+        return stat.st_dev, stat.st_ino
+
+    def read_new_lines(self):
+        """Return new lines and handle file changes."""
+
+        if not self.path.exists():
+            return []
+
+        current_identity = self._get_identity()
+
+        # Detect log rotation or replacement.
+        if current_identity != self.identity:
+            self.file.close()
+            self.file = self.path.open("r", encoding="utf-8")
+            self.identity = current_identity
+
+        else:
+            # Detect file truncation.
+            current_size = self.path.stat().st_size
+
+            if current_size < self.file.tell():
+                self.file.seek(0)
+
+        return self.file.readlines()
+
+    def close(self):
+        """Close the monitored file."""
+
+        if not self.file.closed:
+            self.file.close()
+
+
 def monitor_log_file(file_path, poll_interval=1):
 
     if poll_interval <= 0:
-        raise ValueError("Poll interval must be greater than zero.")
+        raise ValueError(
+            "Poll interval must be greater than zero."
+        )
 
-    log_path = Path(file_path)
-
-    if not log_path.exists():
-        raise FileNotFoundError(f"Log file not found: {log_path}")
+    watcher = LogFileWatcher(file_path)
 
     print("\nSENTINELLS CONTINUOUS LOG MONITOR")
     print("--------------------------------")
-    print(f"Monitoring: {log_path}")
+    print(f"Monitoring: {watcher.path}")
     print("Waiting for new log entries...")
     print("Press CTRL+C to stop.\n")
 
-    with log_path.open("r", encoding="utf-8") as log_file:
+    try:
+        while True:
 
-        log_file.seek(0, 2)
+            new_lines = watcher.read_new_lines()
 
-        try:
-            while True:
-
-                line = log_file.readline()
-
-                if not line:
-                    time.sleep(poll_interval)
-                    continue
-
+            for line in new_lines:
                 process_log_line(line)
 
-        except KeyboardInterrupt:
-            print("\nLog monitoring stopped.")
+            time.sleep(poll_interval)
+
+    except KeyboardInterrupt:
+        print("\nLog monitoring stopped.")
+
+    finally:
+        watcher.close()
 
 
 def main():
